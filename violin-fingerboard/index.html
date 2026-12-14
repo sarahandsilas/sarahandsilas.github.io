@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Violin fingerboard</title>
+<meta name="claude:search" content="A tappable virtual violin fingerboard for phones. Tap a string to see the note name, its place on the staff, the finger to use and the pitch, with optional sound for practice or silent mode for quiet study. Switch between half and 1st to 7th position with one tap or by dragging the fingerboard map. Works like a fingering chart or note finder for violin.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fingerboard">
+<meta name="theme-color" content="#4a200f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+:root{color-scheme:dark;--wood:#4a200f;--wood2:#3a180b;--ebony:#120e0c;--ink:#f6eddc;--mute:#c9b49b;--amber:#f0b04a;--hot:#ffd98a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--wood);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+header{background:var(--wood);padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) 6px calc(env(safe-area-inset-left) + 14px)}
+.row1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#posname{font-weight:700;font-size:15px;color:var(--amber);white-space:nowrap}
+#tools{display:flex;gap:6px}
+#tools button{font:600 13px/1 inherit;font-family:inherit;color:var(--mute);background:var(--wood2);border:1px solid #6b3418;border-radius:99px;min-height:36px;padding:0 11px;touch-action:manipulation}
+#tools button[aria-pressed=true]{color:#2a1206;background:var(--amber);border-color:var(--amber)}
+.row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+#note{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(48px,14vw,76px);line-height:1;letter-spacing:-.02em;white-space:nowrap}
+#acc{font:600 .5em/1 -apple-system,system-ui,sans-serif;vertical-align:.7em;margin-left:1px}
+#oct{font-size:.42em;color:var(--mute);margin-left:2px;vertical-align:baseline}
+#meta{font-size:14px;color:var(--mute);margin-top:4px;min-height:40px;line-height:20px}
+#meta span{white-space:nowrap}#meta i{font-style:normal;display:block;font-size:13px}
+#meta b{color:var(--ink);font-weight:600}
+#cents.ok{color:var(--ink)}#cents{color:var(--amber);font-weight:700}
+#staff{width:clamp(150px,46vw,220px);height:auto;flex:none}
+main{position:relative;background:var(--ebony)}
+#board{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+nav{background:var(--wood);padding:8px calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 10px)}
+#hint{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding:0 4px 5px}
+#pos{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+#pos button{font:600 18px/1 Fraunces,Georgia,serif;color:var(--ink);background:var(--wood2);border:1px solid #6b3418;border-radius:12px;height:48px;padding:0;touch-action:manipulation}
+#pos button[aria-pressed=true]{background:var(--amber);color:#2a1206;border-color:var(--amber)}
+button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+#start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;align-content:center;gap:14px;text-align:center;padding:24px;background:rgba(18,14,12,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#start h1{font:600 40px/1.05 Fraunces,Georgia,serif;margin:0}
+#start p{margin:0;color:var(--mute);max-width:30ch}
+#start button{font:700 18px/1 inherit;font-family:inherit;color:#2a1206;background:var(--amber);border:0;border-radius:99px;padding:16px 34px;margin-top:6px}
+#start small{color:var(--mute);font-size:13px;max-width:32ch}
+#start[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="row1">
+      <span id="posname">1st position</span>
+      <div id="tools">
+        <button id="tSound" aria-pressed="true">Sound</button>
+        <button id="tAcc" aria-pressed="false">♯</button>
+        <button id="tSnap" aria-pressed="true">Snap</button>
+        <button id="tNames" aria-pressed="false">Names</button>
+      </div>
+    </div>
+    <div class="row2">
+      <div id="readout">
+        <div id="note"><span id="nl">–</span><span id="acc"></span><span id="oct"></span></div>
+        <div id="meta">Tap a string</div>
+      </div>
+      <svg id="staff" viewBox="0 0 130 112" aria-hidden="true"></svg>
+    </div>
+  </header>
+  <main><canvas id="board" aria-label="Violin fingerboard"></canvas></main>
+  <nav>
+    <div id="hint"><span>Position</span><span>swipe the note panel to step</span></div>
+    <div id="pos"></div>
+  </nav>
+</div>
+<div id="start">
+  <h1>Fingerboard</h1>
+  <p>Tap a string to see and hear the note. Turn Sound off for silent practice.</p>
+  <button id="go">Start</button>
+  <small>On iPhone: Share → Add to Home Screen to run it full screen.</small>
+</div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const OPEN = [55, 62, 69, 76], SN = ['G', 'D', 'A', 'E'];
+const SH = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const FL = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const POS = [
+  {k:'½', name:'Half position', b:1}, {k:'1', name:'1st position', b:2},
+  {k:'2', name:'2nd position', b:4}, {k:'3', name:'3rd position', b:5},
+  {k:'4', name:'4th position', b:7}, {k:'5', name:'5th position', b:9},
+  {k:'6', name:'6th position', b:10}, {k:'7', name:'7th position', b:12}
+];
+const FING = {'-1':'1 low', 0:'1', 1:'2 low', 2:'2 high', 3:'3', 4:'3 high / 4 low', 5:'4', 6:'4 ext.'};
+const TAPES = [[0,'1'],[2,'2'],[3,'3'],[5,'4']];
+const XEND = .82; // fingerboard end as a fraction of string length
+const SW = [3.6, 2.8, 2.2, 1.4];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const KEY = 'vfb:v1';
+const S = {pos:1, sound:true, flat:false, snap:true, names:false};
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ---------- audio ---------- */
+let ac = null, bus = null;
+function unlock() {
+  try {
+    if (!ac) {
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      const peak = (f, q, gdb) => { const b = ac.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = q; b.gain.value = gdb; return b; };
+      bus = ac.createGain(); bus.gain.value = .55;
+      const chain = [peak(290, 1.4, 6), peak(1000, 1.2, 2), peak(2900, 1.3, 7), peak(5500, 1, -6)];
+      const comp = ac.createDynamicsCompressor();
+      let n = bus; for (const c of chain) { n.connect(c); n = c; }
+      n.connect(comp); comp.connect(ac.destination);
+    }
+    if (ac.state !== 'running') ac.resume();
+  } catch (e) {}
+}
+const hzOf = (s, nf) => 440 * 2 ** ((OPEN[s] + nf - 69) / 12);
+function voiceOn(f) {
+  if (!ac || !S.sound) return null;
+  const t = ac.currentTime;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.26, t + .06); g.gain.setTargetAtTime(.17, t + .06, .25);
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(f * 9, 10000); lp.Q.value = .7;
+  const o1 = ac.createOscillator(), o2 = ac.createOscillator();
+  o1.type = o2.type = 'sawtooth'; o1.frequency.value = o2.frequency.value = f; o2.detune.value = 7;
+  const g2 = ac.createGain(); g2.gain.value = .5;
+  const lfo = ac.createOscillator(), lg = ac.createGain();
+  lfo.frequency.value = 5.7; lg.gain.setValueAtTime(0, t); lg.gain.setValueAtTime(0, t + .25); lg.gain.linearRampToValueAtTime(13, t + .8);
+  lfo.connect(lg); lg.connect(o1.detune); lg.connect(o2.detune);
+  o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(bus);
+  for (const o of [o1, o2, lfo]) o.start(t);
+  return {g, lp, os:[o1, o2, lfo]};
+}
+function voiceSet(v, f) {
+  if (!v) return; const t = ac.currentTime;
+  for (const o of v.os.slice(0, 2)) o.frequency.setTargetAtTime(f, t, .012);
+  v.lp.frequency.setTargetAtTime(Math.min(f * 9, 10000), t, .02);
+}
+function voiceOff(v) {
+  if (!v) return; const t = ac.currentTime;
+  v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.setTargetAtTime(0, t, .07);
+  for (const o of v.os) o.stop(t + .6);
+}
+
+/* ---------- geometry ---------- */
+const cv = $('#board'), g = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+const xs = n => 1 - 2 ** (-n / 12), ns = x => -12 * Math.log2(1 - x);
+const target = () => { const b = POS[S.pos].b; return [b <= 2 ? 0 : b - 1.6, b + 6.6]; };
+const wc = target();
+function geom() {
+  const mapW = 34, bx0 = mapW + 10, bx1 = W - 8, headH = 54;
+  return {mapW, bx0, bx1, bw: bx1 - bx0, by0: headH, by1: H - 4, bh: H - 4 - headH, headH};
+}
+function yOf(n, G = geom()) { const a = xs(wc[0]), z = xs(wc[1]); return G.by0 + (xs(n) - a) / (z - a) * G.bh; }
+function nOf(y, G = geom()) { const a = xs(wc[0]), z = xs(wc[1]); return ns(Math.min(.995, Math.max(0, a + (y - G.by0) / G.bh * (z - a)))); }
+const sx = (i, G = geom()) => G.bx0 + (i + .5) * G.bw / 4;
+const colOf = (x, G = geom()) => Math.max(0, Math.min(3, Math.floor((x - G.bx0) / (G.bw / 4))));
+const myOf = (x, G = geom()) => G.by0 + x / XEND * G.bh;
+function quant(n) {
+  const [a, z] = target();
+  if (!S.snap) return Math.max(0, Math.min(z, n));
+  return Math.max(Math.ceil(a), Math.min(Math.floor(z), Math.round(n)));
+}
+
+/* ---------- naming ---------- */
+const nameOf = midi => { const pc = ((midi % 12) + 12) % 12; return {nm:(S.flat ? FL : SH)[pc], o:Math.floor(midi / 12) - 1}; };
+const fingerOf = n => n === 0 ? 'open string' : 'finger ' + (FING[n - POS[S.pos].b] || '–');
+
+// Staff drawing ported from Clef Runner (sight-reader/js/game.js): tilted filled
+// notehead, ledger lines 1.7x head width, accidental left of the head.
+function staff(midi, others = []) {
+  const gap = 10, hs = gap / 2, base = 73, y = k => base - k * hs; // k: steps above E4 (bottom line)
+  const rx = gap * .62, ry = gap * .5, X = 82, line = '#c9b49b';
+  let h = '';
+  for (const k of [0, 2, 4, 6, 8]) h += `<line x1="2" x2="128" y1="${y(k)}" y2="${y(k)}" stroke="${line}" stroke-width="1.2"/>`;
+  h += `<text x="1" y="${y(-1.8)}" font-size="${gap * 8.5}" fill="#f6eddc" font-family="'Bravura','Noto Music','Apple Symbols','Segoe UI Symbol',serif">𝄞</text>`;
+  if (midi == null) { $('#staff').innerHTML = h; return; }
+  // all held notes; the latest is amber, the rest ivory
+  const ns = [{midi, hot: true}, ...others.map(m => ({midi: m}))].map(o => {
+    const L = nameOf(o.midi);
+    return {...o, L, k: L.o * 7 + 'CDEFGAB'.indexOf(L.nm[0]) - 30};
+  });
+  const va = ns.some(n => n.k > 12);
+  if (va) ns.forEach(n => n.k -= 7);
+  const uniq = [...new Map(ns.map(n => [n.k + n.L.nm, n])).values()].sort((p, q) => p.k - q.k);
+  // one shared stem (Clef Runner: stem up below the middle line, 3.2 gaps long,
+  // reaching the middle line from ledger notes); seconds sit either side of it
+  const lo = Math.min(...uniq.map(n => n.k)), hi = Math.max(...uniq.map(n => n.k));
+  const up = 4 - lo > hi - 4, sxm = up ? X + rx - .5 : X - rx + .5;
+  const seq = up ? uniq : [...uniq].reverse();
+  let prev = null;
+  for (const n of seq) {
+    n.x = prev && Math.abs(n.k - prev.k) === 1 && prev.x === X ? X + (up ? 1 : -1) * (rx * 2 - 1) : X;
+    prev = n;
+  }
+  const xmin = Math.min(...uniq.map(n => n.x)), xmax = Math.max(...uniq.map(n => n.x));
+  const lx0 = xmin - rx * 1.7, lx1 = xmax + rx * 1.7;
+  for (let k = -2; k >= lo; k -= 2) h += `<line x1="${lx0}" x2="${lx1}" y1="${y(k)}" y2="${y(k)}" stroke="${line}" stroke-width="1.4"/>`;
+  for (let k = 10; k <= hi; k += 2) h += `<line x1="${lx0}" x2="${lx1}" y1="${y(k)}" y2="${y(k)}" stroke="${line}" stroke-width="1.4"/>`;
+  // accidentals: stack leftwards when they'd collide (within a 6th)
+  const cols = [];
+  for (const n of [...uniq].reverse()) {
+    if (n.L.nm.length < 2) continue;
+    let c = 0; while ((cols[c] || []).some(k => Math.abs(k - n.k) < 6)) c++;
+    (cols[c] = cols[c] || []).push(n.k);
+    const ax = xmin - rx - 3 - c * gap * 1.1;
+    h += `<text x="${ax}" y="${y(n.k)}" font-size="${gap * 1.9}" text-anchor="end" dominant-baseline="central" fill="${n.hot ? '#f0b04a' : '#f6eddc'}" font-family="'Apple Symbols','Noto Music',serif">${n.L.nm[1]}</text>`;
+  }
+  const tip = up ? Math.min(y(hi) - gap * 3.2, y(4)) : Math.max(y(lo) + gap * 3.2, y(4));
+  const base0 = up ? y(lo) : y(hi), solo = uniq.length === 1;
+  h += `<line x1="${sxm}" x2="${sxm}" y1="${base0}" y2="${tip}" stroke="${solo ? '#f0b04a' : '#f6eddc'}" stroke-width="1.6" stroke-linecap="round"/>`;
+  for (const n of uniq) {
+    const c = n.hot ? '#f0b04a' : '#f6eddc';
+    h += `<ellipse cx="${n.x}" cy="${y(n.k)}" rx="${rx}" ry="${ry}" transform="rotate(-18.3 ${n.x} ${y(n.k)})" fill="${c}"${n.hot ? ' filter="url(#glow)"' : ''}/>`;
+  }
+  if (va) h += `<text x="${xmax + rx + 6}" y="${Math.max(10, Math.min(y(hi), tip) - 4)}" font-size="11" font-style="italic" fill="#f6eddc">8va</text>`;
+  h = `<defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` + h;
+  $('#staff').innerHTML = h;
+}
+
+/* ---------- state ---------- */
+const touches = new Map();   // pointerId -> {kind, s, nf, open, v}
+let last = null, lastAt = 0; // last note played (kept on screen for silent practice)
+const fx = [];
+
+function show(t) {
+  if (!t) { $('#nl').textContent = '–'; $('#acc').textContent = $('#oct').textContent = ''; $('#meta').textContent = 'Tap a string'; staff(null); return; }
+  const nr = Math.round(t.nf), midi = OPEN[t.s] + nr, L = nameOf(midi);
+  $('#nl').textContent = L.nm[0]; $('#acc').textContent = L.nm.slice(1); $('#oct').textContent = L.o;
+  const m = $('#meta'); m.textContent = '';
+  const add = (txt, tag) => { const e = document.createElement(tag || 'span'); e.textContent = txt; m.append(e); return e; };
+  add(SN[t.s] + ' string', 'b'); add(' · ' + fingerOf(nr));
+  const l2 = add('', 'i'), add2 = txt => { const e = document.createElement('span'); e.textContent = txt; l2.append(e); return e; };
+  add2(hzOf(t.s, t.nf).toFixed(1) + ' Hz');
+  if (!S.snap) {
+    const c = Math.round((t.nf - nr) * 100);
+    add2(' · '); const e = add2((c > 0 ? '+' : c < 0 ? '−' : '±') + Math.abs(c) + '¢'); e.id = 'cents'; if (Math.abs(c) <= 5) e.className = 'ok';
+  }
+  const held = [...touches.values()].filter(o => o !== t && o.kind !== 'map').map(o => OPEN[o.s] + Math.round(o.nf));
+  if (held.length) add2(' · with ' + held.map(m => { const q = nameOf(m); return q.nm + q.o; }).join(', '));
+  staff(midi, held);
+}
+
+function setPos(i) {
+  i = Math.max(0, Math.min(POS.length - 1, i));
+  if (i === S.pos) return;
+  S.pos = i; save(); ui();
+  if (reduce) Object.assign(wc, target());
+  if (last) show(last);
+  kick();
+}
+
+function ui() {
+  $('#posname').textContent = POS[S.pos].name;
+  document.querySelectorAll('#pos button').forEach((b, i) => b.setAttribute('aria-pressed', i === S.pos));
+  $('#tSound').setAttribute('aria-pressed', S.sound); $('#tSound').textContent = S.sound ? 'Sound' : 'Silent';
+  $('#tAcc').textContent = S.flat ? '♭' : '♯'; $('#tAcc').setAttribute('aria-label', S.flat ? 'Using flats' : 'Using sharps');
+  $('#tSnap').setAttribute('aria-pressed', S.snap); $('#tSnap').textContent = S.snap ? 'Snap' : 'Free';
+  $('#tNames').setAttribute('aria-pressed', S.names);
+}
+
+/* ---------- drawing ---------- */
+const grain = Array.from({length:46}, (_, i) => { const r = Math.sin(i * 91.7) * 43758.5; const f = r - Math.floor(r); return [f, .02 + (Math.sin(i * 13.1) + 1) * .025]; });
+
+function draw(now) {
+  const G = geom();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const [a, z] = wc, ys = n => yOf(n, G);
+
+  // board
+  const gr = g.createLinearGradient(G.bx0, 0, G.bx1, 0);
+  gr.addColorStop(0, '#0b0908'); gr.addColorStop(.5, '#221c18'); gr.addColorStop(1, '#0b0908');
+  g.fillStyle = gr; g.beginPath();
+  g.roundRect ? g.roundRect(G.bx0, G.by0, G.bw, G.bh + 20, [a < .05 ? 2 : 14, a < .05 ? 2 : 14, 0, 0]) : g.rect(G.bx0, G.by0, G.bw, G.bh + 20);
+  g.fill();
+  g.save(); g.clip();
+  for (const [f, al] of grain) { g.strokeStyle = `rgba(255,235,210,${al})`; g.lineWidth = 1; g.beginPath(); g.moveTo(G.bx0 + f * G.bw, G.by0); g.lineTo(G.bx0 + f * G.bw + 3, H); g.stroke(); }
+
+  // semitone boundaries
+  if (S.snap) {
+    g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1;
+    for (let n = Math.floor(a); n <= z; n++) { const y = ys(n + .5); if (y > G.by0) { g.beginPath(); g.moveTo(G.bx0, y); g.lineTo(G.bx1, y); g.stroke(); } }
+  }
+  // finger tapes for this position
+  const b = POS[S.pos].b;
+  for (const [r, lab] of TAPES) {
+    const y = ys(b + r);
+    g.fillStyle = 'rgba(240,176,74,.20)'; g.fillRect(G.bx0, y - 3, G.bw, 6);
+    g.fillStyle = 'rgba(240,176,74,.95)'; g.font = '700 12px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(lab, G.bx0 + 11, y);
+  }
+  // spots + names
+  g.font = '600 12px -apple-system,system-ui,sans-serif'; g.textAlign = 'left';
+  for (let i = 0; i < 4; i++) {
+    const x = sx(i, G);
+    for (let n = Math.max(1, Math.ceil(a)); n <= z; n++) {
+      const y = ys(n);
+      g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill();
+      if (S.names) { const q = nameOf(OPEN[i] + n); g.fillStyle = 'rgba(246,237,220,.62)'; g.fillText(q.nm, x + 9, y + .5); }
+    }
+  }
+  g.restore();
+
+  // nut
+  if (a < .3) { const y = ys(0); g.fillStyle = '#ece2cf'; g.fillRect(G.bx0 - 2, y - 5, G.bw + 4, 7); }
+
+  // strings
+  const active = new Map();
+  for (const t of touches.values()) if (t.kind !== 'map') active.set(t.s, t);
+  for (let i = 0; i < 4; i++) {
+    const x = sx(i, G), t = active.get(i), w = SW[i];
+    const col = i === 3 ? '#eef0f2' : '#d2ccc3';
+    const y0 = t ? (t.nf === 0 ? G.by0 : ys(t.nf)) : H;
+    g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = w; g.beginPath(); g.moveTo(x + 2, G.headH - 6); g.lineTo(x + 2, H); g.stroke();
+    g.strokeStyle = col; g.beginPath(); g.moveTo(x, G.headH - 6); g.lineTo(x, y0); g.stroke();
+    if (t) {
+      const amp = reduce ? 0 : 2.2 * Math.sin(now / 17);
+      g.strokeStyle = '#ffd98a'; g.lineWidth = w + .6; g.shadowColor = 'rgba(240,176,74,.9)'; g.shadowBlur = 10;
+      g.beginPath();
+      for (let y = y0; y <= H + 6; y += 6) { const u = (y - y0) / (H - y0 + 1); g.lineTo(x + amp * Math.sin(Math.PI * u), y); }
+      g.stroke(); g.shadowBlur = 0;
+    }
+  }
+
+  // last-note marker (stays after lift)
+  if (last && !touches.size && !last.open && last.nf > 0) {
+    const y = ys(last.nf), x = sx(last.s, G);
+    if (y > G.by0 - 4 && y < H) { g.strokeStyle = 'rgba(240,176,74,.75)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 17, 0, 7); g.stroke(); }
+  }
+  // ripples
+  for (const f of fx) {
+    const k = (now - f.t) / 450; if (k > 1) continue;
+    g.strokeStyle = `rgba(255,217,138,${.6 * (1 - k)})`; g.lineWidth = 2; g.beginPath(); g.arc(f.x, f.y, 18 + k * 34, 0, 7); g.stroke();
+  }
+  // fingertips
+  for (const t of touches.values()) {
+    if (t.kind !== 'board' || t.nf === 0) continue;
+    const x = sx(t.s, G), y = ys(t.nf), q = nameOf(OPEN[t.s] + Math.round(t.nf));
+    const rg = g.createRadialGradient(x, y, 4, x, y, 40); rg.addColorStop(0, 'rgba(240,176,74,.55)'); rg.addColorStop(1, 'rgba(240,176,74,0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(x, y, 40, 0, 7); g.fill();
+    g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(x, y, 19, 0, 7); g.fill();
+    g.fillStyle = '#2a1206'; g.font = '700 15px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(q.nm, x, y + 1);
+  }
+
+  // open-string chips
+  for (let i = 0; i < 4; i++) {
+    const x = sx(i, G), y = G.headH / 2 - 2, t = active.get(i), on = t && t.nf === 0;
+    g.fillStyle = on ? '#ffd98a' : '#2a211c'; g.strokeStyle = on ? '#ffd98a' : 'rgba(240,176,74,.45)'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(x, y, 19, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = on ? '#2a1206' : '#f6eddc'; g.font = "600 18px Fraunces,Georgia,serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(SN[i], x, y + 1);
+  }
+
+  // position map
+  const mx = 8, mw = G.mapW - 12, top = myOf(0, G), bot = myOf(XEND, G);
+  g.fillStyle = '#211a16'; g.beginPath(); g.roundRect ? g.roundRect(mx, top, mw, bot - top, 6) : g.rect(mx, top, mw, bot - top); g.fill();
+  g.fillStyle = '#ece2cf'; g.fillRect(mx, top, mw, 3);
+  const wy0 = myOf(xs(a), G), wy1 = myOf(xs(z), G);
+  g.fillStyle = 'rgba(240,176,74,.30)'; g.strokeStyle = '#f0b04a'; g.lineWidth = 1.5;
+  g.beginPath(); g.roundRect ? g.roundRect(mx - 3, wy0, mw + 6, wy1 - wy0, 5) : g.rect(mx - 3, wy0, mw + 6, wy1 - wy0); g.fill(); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  POS.forEach((p, i) => {
+    const y = myOf(xs(p.b), G);
+    g.fillStyle = i === S.pos ? '#ffd98a' : 'rgba(246,237,220,.55)';
+    g.font = (i === S.pos ? '800 ' : '600 ') + '11px -apple-system,system-ui,sans-serif';
+    g.fillText(p.k, mx + mw / 2, y);
+  });
+  for (const t of touches.values()) if (t.kind !== 'map') { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(mx + mw / 2 + (t.s - 1.5) * 4, myOf(xs(t.nf), G), 2.6, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(246,237,220,.5)'; g.font = '600 10px -apple-system,system-ui,sans-serif';
+  g.fillText('pos', mx + mw / 2, G.headH / 2 - 2);
+}
+
+let raf = 0;
+function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+function frame(now) {
+  raf = 0;
+  const tg = target(); let moving = false;
+  for (const k of [0, 1]) { const d = tg[k] - wc[k]; if (Math.abs(d) > .004) { wc[k] += d * .28; moving = true; } else wc[k] = tg[k]; }
+  while (fx.length && now - fx[0].t > 450) fx.shift();
+  draw(now);
+  if (moving || touches.size || fx.length) kick();
+}
+
+function resize() {
+  const r = cv.getBoundingClientRect(); dpr = Math.min(3, window.devicePixelRatio || 1);
+  W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  kick();
+}
+const ro = new ResizeObserver(resize); ro.observe(cv);
+
+/* ---------- input ---------- */
+const pt = e => { const r = cv.getBoundingClientRect(); return {x:e.clientX - r.left, y:e.clientY - r.top}; };
+function mapTo(y) {
+  const G = geom(), x = Math.max(0, Math.min(XEND, (y - G.by0) / G.bh * XEND)), n = ns(x);
+  let best = 0; POS.forEach((p, i) => { if (Math.abs(p.b + 2.5 - n) < Math.abs(POS[best].b + 2.5 - n)) best = i; });
+  setPos(best);
+}
+function press(id, s, nf, open, x, y) {
+  const t = {kind:open ? 'open' : 'board', s, nf, open, v:voiceOn(hzOf(s, nf))};
+  touches.set(id, t); last = t; show(t);
+  fx.push({x, y, t:performance.now()}); kick();
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); unlock();
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  const p = pt(e), G = geom();
+  if (p.x < G.mapW + 4) { touches.set(e.pointerId, {kind:'map'}); mapTo(p.y); kick(); return; }
+  const s = colOf(p.x, G);
+  if (p.y < G.by0) press(e.pointerId, s, 0, true, sx(s, G), G.headH / 2 - 2);
+  else { const nf = quant(nOf(p.y, G)); press(e.pointerId, s, nf, false, sx(s, G), nf === 0 ? G.headH / 2 : yOf(nf, G)); }
+});
+cv.addEventListener('pointermove', e => {
+  const t = touches.get(e.pointerId); if (!t) return;
+  const p = pt(e);
+  if (t.kind === 'map') return mapTo(p.y);
+  if (t.kind !== 'board') return;
+  const nf = quant(nOf(p.y));
+  if (nf !== t.nf) { t.nf = nf; voiceSet(t.v, hzOf(t.s, nf)); last = t; show(t); kick(); }
+});
+const lift = e => { const t = touches.get(e.pointerId); if (!t) return; voiceOff(t.v); t.v = null; touches.delete(e.pointerId); if (last) show(last); kick(); };
+cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+
+// swipe the note panel to step positions
+let sw = null;
+$('#top').addEventListener('pointerdown', e => { if (!e.target.closest('button')) sw = {x:e.clientX, y:e.clientY}; });
+$('#top').addEventListener('pointerup', e => {
+  if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) setPos(S.pos + (dx < 0 ? 1 : -1));
+});
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight') setPos(S.pos + 1);
+  if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') setPos(S.pos - 1);
+  const d = '½1234567'.indexOf(e.key === 'h' ? '½' : e.key); if (d >= 0) setPos(d);
+});
+
+$('#pos').innerHTML = POS.map((p, i) => `<button aria-label="${p.name}" data-i="${i}">${p.k}</button>`).join('');
+$('#pos').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { unlock(); setPos(+b.dataset.i); } });
+$('#tSound').addEventListener('click', () => {
+  S.sound = !S.sound; save(); ui(); unlock();
+  if (!S.sound) for (const t of touches.values()) { voiceOff(t.v); t.v = null; }
+});
+$('#tAcc').addEventListener('click', () => { S.flat = !S.flat; save(); ui(); if (last) show(last); kick(); });
+$('#tSnap').addEventListener('click', () => { S.snap = !S.snap; save(); ui(); if (last) { last.nf = quant(last.nf); show(last); } kick(); });
+$('#tNames').addEventListener('click', () => { S.names = !S.names; save(); ui(); kick(); });
+$('#go').addEventListener('click', () => { unlock(); $('#start').hidden = true; });
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+
+ui(); staff(null); resize();
+if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+}
+</script>
+</body>
+</html>
